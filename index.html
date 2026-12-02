@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Agent Tournament: our four agents</title>
+<style>
+:root{
+  --bg:#f6f4ee; --ink:#161b2b; --muted:#5d6475; --soft:#8a90a0; --line:#e1ddd2; --card:#ffffff;
+  --road:#c2410c; --road-l:#fdeee3;
+  --chess:#4f46e5; --chess-l:#eceafe;
+  --ship:#0f766e; --ship-l:#e2f3f0;
+  --catan:#be123c; --catan-l:#fce8ed;
+  --good:#0f766e;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0d1018;font-family:Inter,"SF Pro Text","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#viewport{position:fixed;inset:0 0 var(--nh,0px) 0;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;background:var(--bg);box-shadow:0 12px 50px rgba(0,0,0,.5);overflow:hidden}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;padding:46px 64px 40px;background:var(--bg)}
+.slide.active{display:flex}
+
+/* --- reveal steps --- */
+[data-step]{transition:opacity .35s ease,transform .35s ease}
+.pending{opacity:0!important;transform:translateY(10px)}
+svg .pending{transform:none}
+
+/* --- common type --- */
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:30px}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
+.kicker .num{display:inline-flex;width:28px;height:28px;border-radius:8px;background:var(--acc);color:#fff;align-items:center;justify-content:center;font-size:15px;letter-spacing:0}
+h2{font-size:39px;line-height:1.08;letter-spacing:-.02em;font-weight:800;margin-top:10px}
+.tags{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding-top:4px}
+.tags .lbl{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);font-weight:700}
+.tag{font-size:15px;font-weight:700;color:var(--acc);background:var(--acc-l);padding:5px 12px;border-radius:999px;white-space:nowrap}
+
+/* --- game layout --- */
+.body{display:grid;grid-template-columns:1fr 1.02fr;gap:36px;flex:1;min-height:0;margin-top:18px}
+.steps{list-style:none;display:flex;flex-direction:column;gap:6px}
+.steps li{display:flex;gap:14px;align-items:flex-start;padding:8px 12px;border-radius:14px;border:2px solid transparent;transition:background .3s,border-color .3s,opacity .35s,transform .35s}
+.steps li.current{background:var(--card);border-color:var(--acc)}
+.steps .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.steps h4{font-size:20px;line-height:1.2;font-weight:800}
+.steps p{font-size:17px;line-height:1.33;color:var(--muted);margin-top:2px}
+.steps p b{color:var(--ink)}
+.visual{display:flex;flex-direction:column;gap:12px;min-height:0}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 18px}
+.panel h5{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:800;margin-bottom:10px}
+.cap{font-size:15px;color:var(--muted);line-height:1.35}
+
+/* --- result strip --- */
+.result{display:flex;align-items:center;gap:22px;margin-top:14px;padding:12px 20px;border-radius:14px;background:var(--ink);color:#fff}
+.result .rl{font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:#aab1c2;width:92px;line-height:1.25}
+.result .big{font-size:30px;font-weight:800;letter-spacing:-.01em}
+.result .big small{font-size:17px;font-weight:600;color:#c9cedb;margin-left:6px}
+.result .arrow{font-size:24px;color:#7c8396}
+.result .note{margin-left:auto;font-size:15px;color:#c9cedb;max-width:400px;line-height:1.35;text-align:right}
+.result .was{font-size:22px;font-weight:700;color:#9aa1b3}
+
+/* --- bars --- */
+.hbar{display:grid;grid-template-columns:200px 1fr 70px;align-items:center;gap:12px;font-size:17px;margin:7px 0}
+.hbar .tr{height:26px;background:#f0ede5;border-radius:7px;overflow:hidden}
+.hbar .fi{height:100%;border-radius:7px;background:var(--acc)}
+.hbar .fi.dim{background:#d6d2c6}
+.hbar .v{font-weight:800;text-align:right}
+
+/* --- title --- */
+.dark{background:#141a2a;color:#fff}
+.dark .kicker{color:#9aa3ba}
+.title h1{font-size:84px;line-height:1;letter-spacing:-.03em;font-weight:800;margin-top:18px}
+.title h1 em{font-style:normal;background:linear-gradient(90deg,#fb923c,#818cf8 40%,#2dd4bf 70%,#fb7185);-webkit-background-clip:text;background-clip:text;color:transparent}
+.title .sub{font-size:24px;color:#b7bdcc;margin-top:22px;max-width:900px;line-height:1.4}
+.title .chips{display:flex;gap:12px;margin-top:40px}
+.title .chip{padding:9px 18px;border-radius:999px;font-weight:700;font-size:18px;color:#fff}
+.title .team{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end}
+.title .tn{font-size:30px;font-weight:800}
+.title .mem{font-size:18px;color:#b7bdcc;line-height:1.6;text-align:right}
+[contenteditable]{outline:none;border-bottom:2px dashed #4b5470;padding:0 4px;min-width:220px;display:inline-block}
+[contenteditable]:focus{background:rgba(255,255,255,.06)}
+.ph:empty::before{content:attr(data-ph);color:#6b7390}
+
+/* --- ladder (slide 2) --- */
+.ladder{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:30px;align-items:end}
+.rung{background:var(--card);border:2px solid var(--line);border-top:8px solid var(--c);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.rung .g{font-size:23px;font-weight:800;color:var(--c)}
+.rung .new{font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--soft)}
+.rung .q{font-size:19px;line-height:1.3;font-weight:600}
+.rung .env{display:flex;flex-wrap:wrap;gap:5px}
+.rung .env span{font-size:13px;font-weight:700;padding:3px 8px;border-radius:6px;background:#f2efe7;color:#4a5163}
+.rung .env span.plus{background:var(--cl);color:var(--c)}
+.rung .tool{margin-top:4px;padding-top:10px;border-top:2px dashed var(--line);font-size:17px;font-weight:800;color:var(--c)}
+.rung .tool small{display:block;font-size:13px;font-weight:600;color:var(--soft);margin-top:2px}
+.method{display:flex;align-items:center;gap:10px;margin-top:26px}
+.method .ml{font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--soft);width:120px;line-height:1.3}
+.method .mstep{flex:1;background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;font-size:17px;font-weight:700;line-height:1.25}
+.method .mstep small{display:block;font-weight:500;color:#b7bdcc;font-size:14px;margin-top:3px}
+.method .mstep.keep{background:var(--good)}
+.method .mar{color:var(--soft);font-size:22px}
+
+/* --- formula --- */
+.formula{white-space:nowrap;font-family:"Cambria Math","STIX Two Math","Latin Modern Math",Georgia,serif;font-size:21px;text-align:center;padding:8px 0 2px;color:var(--ink)}
+.formula .hl{color:var(--catan);font-weight:700}
+
+/* --- lessons --- */
+.lessons{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:28px}
+.lesson{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:12px}
+.lesson .who{font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:var(--c)}
+.lesson h3{font-size:25px;line-height:1.18;letter-spacing:-.01em}
+.lesson p{font-size:19px;line-height:1.42;color:var(--muted)}.lesson{min-height:350px}
+.openq{margin-top:22px;display:flex;gap:16px;align-items:center;background:var(--ink);color:#fff;border-radius:14px;padding:16px 22px;font-size:19px;line-height:1.4}
+.openq b{color:#ffd479;white-space:nowrap;font-size:14px;letter-spacing:.12em;text-transform:uppercase}
+.lesson .ev{margin-top:auto;padding:10px 12px;border-radius:10px;background:var(--cl);color:var(--c);font-weight:700;font-size:16px;line-height:1.3}
+
+/* --- results --- */
+table.res{width:100%;border-collapse:separate;border-spacing:0;margin-top:26px;background:var(--card);border:2px solid var(--line);border-radius:16px;overflow:hidden;font-size:21px}
+table.res th{background:#ecE8de;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#5d6475;padding:12px 18px;text-align:left}
+table.res td{padding:13px 18px;border-top:2px solid var(--line)}
+table.res td.g{font-weight:800;color:var(--c);width:170px}
+table.res td.m{color:var(--muted);font-size:18px}
+table.res td.s{font-weight:800;text-align:center;width:130px}
+table.res th.c{text-align:center}
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}
+.badge{background:var(--ink);color:#fff;border-radius:14px;padding:14px 18px;display:flex;align-items:center;gap:14px}
+.badge b{font-size:30px;font-weight:800;color:#5eead4;white-space:nowrap}
+.badge span{font-size:16px;color:#c9cedb;line-height:1.3}
+.closing{margin-top:auto;margin-bottom:8px;font-size:23px;font-weight:700;text-align:center;letter-spacing:-.01em}
+
+/* --- hud / notes --- */
+#hud{position:fixed;right:14px;bottom:calc(var(--nh,0px) + 10px);color:#a3abbd;font:13px system-ui,sans-serif;background:rgba(0,0,0,.45);padding:6px 11px;border-radius:8px;z-index:5;display:flex;gap:10px;align-items:center}
+#dots{display:flex;gap:4px}
+#dots i{width:7px;height:7px;border-radius:50%;background:#4b5368;display:block}
+#dots i.on{background:#e5e9f2}
+#notes{position:fixed;left:0;right:0;bottom:0;height:var(--nh,0px);background:#1b2131;color:#e8ebf2;overflow:auto;font-size:19px;line-height:1.5}
+#notes.open{padding:14px 40px}
+#notes b{color:#ffd479}
+aside.notes{display:none}
+
+@page{size:1280px 720px;margin:0}
+@media print{
+  html,body{background:#fff;height:auto}
+  #viewport{position:static;overflow:visible}
+  #stage{position:static;transform:none!important;box-shadow:none;height:auto;overflow:visible}
+  .slide{display:flex!important;position:relative;inset:auto;width:1280px;height:720px;overflow:hidden;break-after:page;page-break-after:always}
+  .pending{opacity:1!important;transform:none!important}
+  .steps li.current{background:transparent;border-color:transparent}
+  #hud,#notes{display:none!important}
+  [contenteditable]{border-bottom:none}
+  .ph:empty::before{content:""}
+}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- =========================== 1 · TITLE =========================== -->
+<section class="slide dark title">
+  <div class="kicker">AI: Reasoning &amp; Problem Solving · IE University · Group project</div>
+  <h1>Four games.<br><em>Four kinds of uncertainty.</em></h1>
+  <p class="sub">How we built an agent for each game of the AI Agent Tournament, using the methods from the course, and how we tested every idea before keeping it.</p>
+  <div class="chips">
+    <span class="chip" style="background:var(--road)">Road Trip</span>
+    <span class="chip" style="background:var(--chess)">Chess</span>
+    <span class="chip" style="background:var(--ship)">Battleship</span>
+    <span class="chip" style="background:var(--catan)">Catan</span>
+  </div>
+  <div class="team">
+    <div class="tn"><span contenteditable="true" class="ph" data-ph="Team name"></span></div>
+    <div class="mem">Lama Moucattash · Issam Arida · Salma Nsour<br>Adam Khoury · Habib Rahal · Sanad Billeh</div>
+  </div>
+  <aside class="notes"><b>~15 s.</b> "We built four agents. Each game is harder than the last in one specific way, so we'll walk through them in that order and show the idea behind each one."</aside>
+</section>
+
+<!-- =========================== 2 · LADDER =========================== -->
+<section class="slide" style="--acc:var(--ink);--acc-l:#ecebe6">
+  <div class="kicker">The big picture</div>
+  <h2>Each game adds one new difficulty</h2>
+  <div class="ladder">
+    <div class="rung" data-step="1" style="--c:var(--road);--cl:var(--road-l)">
+      <div class="g">Road Trip</div>
+      <div class="new">Starting point</div>
+      <div class="q">Visit 25 cities by road, shortest total distance.</div>
+      <div class="env"><span>fully observable</span><span>deterministic</span><span>single agent</span></div>
+      <div class="tool">Search + local search<small>R&amp;N ch. 3–4</small></div>
+    </div>
+    <div class="rung" data-step="2" style="--c:var(--chess);--cl:var(--chess-l)">
+      <div class="g">Chess</div>
+      <div class="new">+ an opponent</div>
+      <div class="q">Every move we make, someone answers. 5 seconds per game.</div>
+      <div class="env"><span class="plus">adversarial</span><span>fully observable</span><span>deterministic</span></div>
+      <div class="tool">Adversarial search<small>R&amp;N ch. 5</small></div>
+    </div>
+    <div class="rung" data-step="3" style="--c:var(--ship);--cl:var(--ship-l)">
+      <div class="g">Battleship</div>
+      <div class="new">+ hidden &amp; moving</div>
+      <div class="q">We can't see the ships, and they move until hit.</div>
+      <div class="env"><span class="plus">partially observable</span><span class="plus">stochastic</span><span>adversarial</span></div>
+      <div class="tool">CSPs, Bayes, filtering<small>R&amp;N ch. 6, 12, 14</small></div>
+    </div>
+    <div class="rung" data-step="4" style="--c:var(--catan);--cl:var(--catan-l)">
+      <div class="g">Catan</div>
+      <div class="new">+ long-term plans</div>
+      <div class="q">Dice, hidden cards, and rewards that come many turns later.</div>
+      <div class="env"><span class="plus">sequential</span><span>stochastic</span><span>partially observable</span></div>
+      <div class="tool">MDPs + Q-learning<small>R&amp;N ch. 17, 22</small></div>
+    </div>
+  </div>
+  <div class="method" data-step="5">
+    <div class="ml">Same method in every game</div>
+    <div class="mstep">Safe baseline<small>legal, never crashes</small></div><div class="mar">→</div>
+    <div class="mstep">Add one course idea<small>one change at a time</small></div><div class="mar">→</div>
+    <div class="mstep">Measure vs previous version<small>hundreds of games, through the judge</small></div><div class="mar">→</div>
+    <div class="mstep keep">Keep only if it wins<small>otherwise drop it and log why</small></div>
+  </div>
+  <aside class="notes"><b>~30 s. Click once per game.</b> Road Trip: we know everything and nothing is random. Chess adds an opponent. Battleship hides the information and adds randomness. Catan adds rewards that come much later, which is where learning comes in. <b>Last click:</b> the same loop for every game. The key word is "measure": no idea stayed in because it sounded clever.</aside>
+</section>
+
+<!-- =========================== 3 · ROAD TRIP =========================== -->
+<section class="slide" style="--acc:var(--road);--acc-l:var(--road-l)">
+  <div class="top">
+    <div><div class="kicker"><span class="num">1</span>European Road Trip</div>
+    <h2>What's the shortest way to visit 25 cities?</h2></div>
+    <div class="tags"><span class="lbl">Course concepts</span><span class="tag">A* · admissible heuristic</span><span class="tag">Hill climbing · restarts</span></div>
+  </div>
+  <div class="body">
+    <ol class="steps">
+      <li data-step="1"><div class="n">1</div><div><h4>Roads between two cities: A*</h4><p>Straight-line distance is never longer than a real road, so it's <b>admissible</b>: A* stays optimal and explores <b>half the cities</b> uniform-cost search does.</p></div></li>
+      <li data-step="2"><div class="n">2</div><div><h4>Any valid tour, fast</h4><p>Insert cities one by one, never reusing a city. A legal answer in <b>under 10 ms</b>, so we're never empty-handed.</p></div></li>
+      <li data-step="3"><div class="n">3</div><div><h4>Improve: 2-opt hill climbing</h4><p>If two legs cross, reverse the stretch between them. Keep any change that shortens the tour.</p></div></li>
+      <li data-step="4"><div class="n">4</div><div><h4>Escape local optima: restarts</h4><p>Hill climbing gets stuck, so shuffle, climb again, and keep the best until time runs out.</p></div></li>
+    </ol>
+    <div class="visual">
+      <div class="panel" data-step="3">
+        <h5>2-opt: one move</h5>
+        <svg viewBox="0 0 520 150" width="100%" height="150">
+          <defs><marker id="ra" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="10" refY="7" orient="auto"><path d="M0,0 L14,7 L0,14z" fill="#8a90a0"/></marker></defs>
+          <polyline points="30,30 205,120 195,25 40,125 30,30" fill="none" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="119" cy="74" r="12" fill="none" stroke="#dc2626" stroke-width="3"/>
+          <g fill="#161b2b"><circle cx="30" cy="30" r="7"/><circle cx="195" cy="25" r="7"/><circle cx="205" cy="120" r="7"/><circle cx="40" cy="125" r="7"/></g>
+          <path d="M240 75 L282 75" stroke="#8a90a0" stroke-width="3" marker-end="url(#ra)"/>
+          <polyline points="320,30 485,25 495,120 330,125 320,30" fill="none" stroke="#0f766e" stroke-width="4" stroke-linejoin="round"/>
+          <g fill="#161b2b"><circle cx="320" cy="30" r="7"/><circle cx="485" cy="25" r="7"/><circle cx="495" cy="120" r="7"/><circle cx="330" cy="125" r="7"/></g>
+          <text x="119" y="148" text-anchor="middle" font-size="14" fill="#5d6475">legs cross: a detour</text>
+          <text x="407" y="148" text-anchor="middle" font-size="14" fill="#5d6475">reversed: shorter</text>
+        </svg>
+      </div>
+      <div class="panel" data-step="2">
+        <h5>How far above the best possible tour? (lower bound)</h5>
+        <div class="hbar"><span>Construction only</span><div class="tr"><div class="fi dim" style="width:100%"></div></div><span class="v">+21%</span></div>
+        <div class="hbar" data-step="3"><span>+ 2-opt</span><div class="tr"><div class="fi dim" style="width:38%"></div></div><span class="v">+8%</span></div>
+        <div class="hbar" data-step="4"><span><b>+ restarts (final)</b></span><div class="tr"><div class="fi" style="width:8%"></div></div><span class="v" style="color:var(--road)">+1.7%</span></div>
+        <p class="cap" style="margin-top:6px">Each bar adds one idea. The bound is a relaxation we can compute exactly, so no tour can beat it.</p>
+      </div>
+    </div>
+  </div>
+  <div class="result" data-step="4">
+    <div class="rl">Result</div>
+    <div class="big">13,041 km<small>our mean tour</small></div><div class="arrow">vs</div><div class="was">16,153 km demo_a</div>
+    <div class="note"><b>Limit:</b> local search gives no guarantee of the true optimum.</div>
+  </div>
+  <aside class="notes"><b>~40 s, one click per step.</b> (1) The problem has two levels. Between two cities we use A*: the straight line can never be longer than a road, so the heuristic is admissible and A* is still optimal, with half the work. (2) Then the order of cities: a travelling-salesman problem with one extra rule, no city twice. We build any valid tour first so we always have an answer. (3) 2-opt: crossing legs are always a detour, reversing removes it. Point at the bars: building alone is 21% above the bound, 2-opt brings it to 8%. (4) Hill climbing stops at a local optimum; random restarts take us under 2%. <i>If asked:</i> simulated annealing was worse in our tests.</aside>
+</section>
+
+<!-- =========================== 4 · CHESS =========================== -->
+<section class="slide" style="--acc:var(--chess);--acc-l:var(--chess-l)">
+  <div class="top">
+    <div><div class="kicker"><span class="num">2</span>Chess</div>
+    <h2>How do you think ahead with only 5 seconds?</h2></div>
+    <div class="tags"><span class="lbl">Course concepts</span><span class="tag">Minimax · alpha-beta</span><span class="tag">Evaluation · quiescence</span></div>
+  </div>
+  <div class="body">
+    <ol class="steps">
+      <li data-step="1"><div class="n">1</div><div><h4>Score a position</h4><p>A weighted sum: <b>material</b> (pawn 100 … queen 900) plus a bonus for <b>where</b> each piece stands.</p></div></li>
+      <li data-step="2"><div class="n">2</div><div><h4>Alpha-beta: skip what can't matter</h4><p>Once a move is proven worse than one we already have, stop exploring it. <b>Exactly</b> the minimax answer, less work.</p></div></li>
+      <li data-step="3"><div class="n">3</div><div><h4>Best moves first, deeper each round</h4><p>Captures first so pruning cuts sooner. Search depth 1, 2, 3… and play the last finished depth when time is up.</p></div></li>
+      <li data-step="4"><div class="n">4</div><div><h4>Never stop mid-trade</h4><p><b>Quiescence:</b> at the horizon, keep following captures so we don't score a position halfway through an exchange.</p></div></li>
+    </ol>
+    <div class="visual">
+      <div class="panel" data-step="2" style="padding-bottom:8px">
+        <h5>Alpha-beta in one picture</h5>
+        <svg viewBox="0 0 520 250" width="100%" height="205">
+          <g stroke="#a7adbb" stroke-width="3">
+            <line x1="260" y1="44" x2="95" y2="105"/><line x1="260" y1="44" x2="260" y2="105"/><line x1="260" y1="44" x2="425" y2="105"/>
+            <line x1="95" y1="133" x2="55" y2="190"/><line x1="95" y1="133" x2="135" y2="190"/>
+            <line x1="260" y1="133" x2="220" y2="190"/><line x1="425" y1="133" x2="385" y2="190"/>
+          </g>
+          <g stroke="#d4cfc2" stroke-width="3" stroke-dasharray="6 6">
+            <line x1="260" y1="133" x2="300" y2="190"/><line x1="425" y1="133" x2="465" y2="190"/>
+          </g>
+          <rect x="207" y="14" width="106" height="32" rx="8" fill="#4f46e5"/><text x="260" y="36" text-anchor="middle" fill="#fff" font-weight="800" font-size="16">our move: 3</text>
+          <rect x="62" y="105" width="66" height="28" rx="8" fill="#eceafe" stroke="#4f46e5" stroke-width="2.5"/><text x="95" y="125" text-anchor="middle" font-weight="800" font-size="16" fill="#4f46e5">3</text>
+          <rect x="227" y="105" width="66" height="28" rx="8" fill="#f4f2ec" stroke="#a7adbb" stroke-width="2"/><text x="260" y="125" text-anchor="middle" font-weight="800" font-size="16" fill="#5d6475">≤ 2</text>
+          <rect x="392" y="105" width="66" height="28" rx="8" fill="#f4f2ec" stroke="#a7adbb" stroke-width="2"/><text x="425" y="125" text-anchor="middle" font-weight="800" font-size="16" fill="#5d6475">≤ 1</text>
+          <g font-weight="800" font-size="16" text-anchor="middle">
+            <circle cx="55" cy="202" r="15" fill="#fff" stroke="#161b2b" stroke-width="2"/><text x="55" y="208">3</text>
+            <circle cx="135" cy="202" r="15" fill="#fff" stroke="#161b2b" stroke-width="2"/><text x="135" y="208">5</text>
+            <circle cx="220" cy="202" r="15" fill="#fff" stroke="#161b2b" stroke-width="2"/><text x="220" y="208">2</text>
+            <circle cx="385" cy="202" r="15" fill="#fff" stroke="#161b2b" stroke-width="2"/><text x="385" y="208">1</text>
+            <circle cx="300" cy="202" r="15" fill="#f4f2ec" stroke="#d4cfc2" stroke-width="2" stroke-dasharray="4 4"/><text x="300" y="208" fill="#b3ad9e">?</text>
+            <circle cx="465" cy="202" r="15" fill="#f4f2ec" stroke="#d4cfc2" stroke-width="2" stroke-dasharray="4 4"/><text x="465" y="208" fill="#b3ad9e">?</text>
+          </g>
+          
+          <text x="260" y="242" text-anchor="middle" font-size="14" fill="#5d6475">The rival can already hold us to 2 or 1, so the <tspan font-weight="800">?</tspan> branches can't change our choice.</text>
+        </svg>
+      </div>
+      <div class="panel" data-step="3">
+        <h5>Positions searched at depth 4, same answer every time</h5>
+        <div class="hbar"><span>Minimax</span><div class="tr"><div class="fi dim" style="width:100%"></div></div><span class="v">7.6 M</span></div>
+        <div class="hbar"><span>Alpha-beta</span><div class="tr"><div class="fi dim" style="width:3.6%;min-width:5px"></div></div><span class="v">274 k</span></div>
+        <div class="hbar"><span><b>+ captures first</b></span><div class="tr"><div class="fi" style="width:0.4%;min-width:5px"></div></div><span class="v" style="color:var(--chess)">27 k</span></div>
+        <p class="cap" style="margin-top:4px">280× less work for exactly the same move.</p>
+      </div>
+    </div>
+  </div>
+  <div class="result" data-step="4">
+    <div class="rl">Result</div>
+    <div class="big">99.6%<small>vs our first version</small></div><div class="arrow">·</div><div class="was">100% vs both demos</div>
+    <div class="note"><b>Limit:</b> depth 2–3 only; a back-rank mate just past the horizon cost us games at a faster test clock.</div>
+  </div>
+  <aside class="notes"><b>~45 s.</b> (1) The evaluation is a weighted linear function: material plus piece-square tables. (2) <b>Point at the tree:</b> the left move guarantees 3. In the middle, the rival's first reply already gives 2, so whatever the "?" is, the rival can hold us to at most 2: we never look. That's why pruning gives exactly the minimax value. (3) Ordering captures first makes cut-offs happen earlier: the bars show 7.6 million positions vs 27 thousand, same answer. Iterative deepening means we always have a finished answer when the clock runs out. (4) Quiescence fixes the horizon effect for captures. <b>Be honest about the limit:</b> we replayed one loss: a back-rank mate just past our horizon. The textbook fix lost more games, so we kept this version.</aside>
+</section>
+
+<!-- =========================== 5 · BATTLESHIP =========================== -->
+<section class="slide" style="--acc:var(--ship);--acc-l:var(--ship-l)">
+  <div class="top">
+    <div><div class="kicker"><span class="num">3</span>Battleship with moving ships</div>
+    <h2>How do you aim at ships you can't see?</h2></div>
+    <div class="tags"><span class="lbl">Course concepts</span><span class="tag">CSP · Bayes' rule</span><span class="tag">Belief filtering · VOI</span></div>
+  </div>
+  <div class="body">
+    <ol class="steps">
+      <li data-step="1"><div class="n">1</div><div><h4>Where could each ship be?</h4><p>A <b>CSP</b>: one variable per ship, its placements as the domain. Ships can't overlap; a hit ship can never move again.</p></div></li>
+      <li data-step="2"><div class="n">2</div><div><h4>Update on evidence: Bayes' rule</h4><p>A miss rules placements out; a noisy sonar reading shifts them. Result: a <b>probability for every cell</b>.</p></div></li>
+      <li data-step="3"><div class="n">3</div><div><h4>Predict: ships may have moved</h4><p>Transition model: an unseen ship moves one cell with probability q. Our belief <b>spreads</b>, so old misses fade.</p></div></li>
+      <li data-step="4"><div class="n">4</div><div><h4>Don't know q? Keep several guesses</h4><p>Four filters (q = 0 … 0.25) weighted by how well each explains what we've seen.</p></div></li>
+    </ol>
+    <div class="visual">
+      <div class="panel" data-step="2">
+        <h5>Our belief about where ships are</h5>
+        <div style="display:flex;gap:20px;align-items:center;justify-content:center">
+          <div style="text-align:center"><div id="gA"></div><div class="cap" style="margin-top:6px"><b>after a few misses</b> (✕)</div></div>
+          <div data-step="3" style="font-size:28px;color:#8a90a0">→</div>
+          <div data-step="3" style="text-align:center"><div id="gB"></div><div class="cap" style="margin-top:6px"><b>one turn later:</b> may have moved</div></div>
+        </div>
+      </div>
+      <div class="panel" data-step="4" style="display:flex;gap:16px;align-items:center;padding:14px 18px">
+        <svg viewBox="0 0 120 120" width="100" height="100" style="flex:none">
+          <circle cx="60" cy="60" r="44" fill="none" stroke="#bfe3dc" stroke-width="10"/>
+          <path d="M60 16 A44 44 0 0 1 104 60" fill="none" stroke="#0f766e" stroke-width="10"/>
+          <text x="60" y="56" text-anchor="middle" font-size="14" font-weight="800" fill="#0f766e">predict</text>
+          <text x="60" y="73" text-anchor="middle" font-size="14" font-weight="800" fill="#0f766e">↻ update</text>
+        </svg>
+        <p style="font-size:17px;line-height:1.4">Every turn: <b>predict</b> one step, <b>shoot or scan</b>, <b>update</b> with Bayes. We scan only when a scan is worth more than a shot (<b>value of information</b>). And our own ships move every turn, so the rival's misses go stale too.</p>
+      </div>
+    </div>
+  </div>
+  <div class="result" data-step="4">
+    <div class="rl">Result vs demo_a</div>
+    <div class="was">56%</div><div class="arrow">→</div><div class="big">94%<small>win rate</small></div>
+    <div class="note">Biggest single gain: moving our own ships. <b>Limit:</b> ships are treated as independent.</div>
+  </div>
+  <aside class="notes"><b>~45 s.</b> (1) Hidden positions as a CSP: each ship's domain is its possible placements. (2) Every shot or sonar reading is evidence; Bayes' rule turns it into a probability per cell. <b>Point at the left grid:</b> dark means likely, crosses are misses. (3) <b>Right grid:</b> but ships move, so after the prediction step the belief blurs and a miss is no longer proof the cell is empty. That's the transition model and filter the handbook asks for. (4) We don't know how often the rival moves, so we run four hypotheses and let the evidence weigh them: Bayesian model averaging. Sonar is used only when its value of information beats a shot. Result: from 56% to 94% against demo_a.</aside>
+</section>
+
+<!-- =========================== 6 · CATAN =========================== -->
+<section class="slide" style="--acc:var(--catan);--acc-l:var(--catan-l)">
+  <div class="top">
+    <div><div class="kicker"><span class="num">4</span>Catan (1 v 1)</div>
+    <h2>How do you plan when rewards come later?</h2></div>
+    <div class="tags"><span class="lbl">Course concepts</span><span class="tag">Planning · utilities</span><span class="tag">MDP · Q-learning</span></div>
+  </div>
+  <div class="body">
+    <ol class="steps">
+      <li data-step="1"><div class="n">1</div><div><h4>Baseline: score every legal action</h4><p>Hand-set utilities from each action's <b>preconditions and effects</b>: points, production, a shorter road to a good spot.</p></div></li>
+      <li data-step="2"><div class="n">2</div><div><h4>Shrink the game to 9 facts</h4><p>An abstract <b>MDP state</b>: our points, theirs, what we can afford, who leads the road race, a full hand…</p></div></li>
+      <li data-step="3"><div class="n">3</div><div><h4>Learn which kind of move pays</h4><p><b>Q-learning</b> over 20,000 practice games before the tournament. Reward = points gained, ±3 for a win or loss.</p></div></li>
+      <li data-step="4"><div class="n">4</div><div><h4>Learned + hand-set together</h4><p>The table picks the <b>kind</b> (build, trade, end turn…); the utilities pick the exact spot or trade.</p></div></li>
+    </ol>
+    <div class="visual">
+      <div class="panel" data-step="2">
+        <h5>One decision</h5>
+        <svg viewBox="0 0 520 96" width="100%" height="96">
+          <defs><marker id="ca" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12z" fill="#8a90a0"/></marker></defs>
+          <rect x="2" y="18" width="140" height="60" rx="12" fill="#fce8ed" stroke="#be123c" stroke-width="2"/>
+          <text x="72" y="44" text-anchor="middle" font-size="15" font-weight="800" fill="#be123c">state s</text><text x="72" y="63" text-anchor="middle" font-size="13" fill="#5d6475">9 features</text>
+          <g data-step="3">
+            <path d="M146 48 L184 48" stroke="#8a90a0" stroke-width="3" marker-end="url(#ca)"/>
+            <rect x="188" y="18" width="150" height="60" rx="12" fill="#be123c"/>
+            <text x="263" y="44" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">Q-table</text><text x="263" y="63" text-anchor="middle" font-size="13" fill="#fde2e8">best kind of move</text>
+          </g>
+          <g data-step="4">
+            <path d="M342 48 L380 48" stroke="#8a90a0" stroke-width="3" marker-end="url(#ca)"/>
+            <rect x="384" y="18" width="134" height="60" rx="12" fill="#fff" stroke="#161b2b" stroke-width="2"/>
+            <text x="451" y="44" text-anchor="middle" font-size="15" font-weight="800" fill="#161b2b">utilities</text><text x="451" y="63" text-anchor="middle" font-size="13" fill="#5d6475">which one exactly</text>
+          </g>
+        </svg>
+      </div>
+      <div class="panel" data-step="3">
+        <h5>The update we trained with</h5>
+        <div class="formula">Q(s,a) ← Q(s,a) + α [ <span class="hl">r + γ max<sub>a′</sub> Q(s′,a′)</span> − Q(s,a) ]</div>
+        <p class="cap" style="text-align:center;margin-top:4px">Move the estimate toward <span style="color:var(--catan);font-weight:700">what we got + the best we can still get</span>. γ = 0.95, ε-greedy exploration.</p>
+      </div>
+    </div>
+  </div>
+  <div class="result" data-step="4">
+    <div class="rl">Result vs demo_a</div>
+    <div class="was">57%</div><div class="arrow">→</div><div class="big">74%<small>2,000 fresh games</small></div>
+    <div class="note"><b>Limit:</b> vs our own baseline only 60%: 9 features is a coarse view of the game.</div>
+  </div>
+  <aside class="notes"><b>~45 s.</b> (1) The baseline treats each action as a planning operator: check preconditions, value the effects. (2) The real game state is huge, so we abstract it to 9 features: that's our MDP state. (3) Then tabular Q-learning offline, 20,000 games. <b>Point at the formula:</b> nudge the estimate toward the reward plus the discounted value of the best next action. (4) In play, the table decides the kind of action, and the hand-set utilities pick the instance. Nothing is learned during the match. <i>If asked about hidden cards:</i> we rebuild the rival's hand from the public log, exact until their first hidden discard. Be honest: big gain against the demos, smaller against our own heuristic, because the state is coarse.</aside>
+</section>
+
+<!-- =========================== 7 · LESSONS =========================== -->
+<section class="slide" style="--acc:var(--ink);--acc-l:#ecebe6">
+  <div class="kicker">What testing taught us</div>
+  <h2>Three things we didn't expect</h2>
+  <div class="lessons">
+    <div class="lesson" data-step="1" style="--c:var(--chess);--cl:var(--chess-l)">
+      <div class="who">Chess</div>
+      <h3>The textbook fix made us worse</h3>
+      <p>We replayed our loss, found the horizon effect, and built the standard cure: searching every reply to a check. It found the right move in that game but lost far more matches; our best guess is that it's slower.</p>
+      <div class="ev">Kept the simpler version. Measure, don't assume.</div>
+    </div>
+    <div class="lesson" data-step="2" style="--c:var(--ship);--cl:var(--ship-l)">
+      <div class="who">Battleship</div>
+      <h3>The simplest idea won the most</h3>
+      <p>The Bayes filter is required and the most interesting part, but the biggest gain came from simply moving our own ships every turn, so the rival's misses go stale.</p>
+      <div class="ev">Model the rival's problem, not just our own.</div>
+    </div>
+    <div class="lesson" data-step="3" style="--c:var(--catan);--cl:var(--catan-l)">
+      <div class="who">Catan</div>
+      <h3>Perfect information, no extra wins</h3>
+      <p>Our tracking of the rival's hand is always correct, yet it adds no measurable wins. Knowing more only helps if a decision actually uses it.</p>
+      <div class="ev">Information has value only through decisions (VOI).</div>
+    </div>
+  </div>
+  <div class="openq" data-step="4"><b>Still open</b><span>In chess, giving the search more time lost to our final version at the 5 s clock but won at 3 s. We measured it and can't explain it yet, so it's in our README as an open question.</span></div>
+  <aside class="notes"><b>~35 s.</b> This is the slide that shows we understood rather than just implemented. Tell one story fully if short on time: chess. We found a real loss, diagnosed it as the horizon effect, built the textbook fix, and it measured worse, so we kept the old version. Battleship: the elegant part wasn't the biggest win. Catan: perfect knowledge of the rival's hand didn't help, which is the value-of-information idea from class.</aside>
+</section>
+
+<!-- =========================== 8 · RESULTS =========================== -->
+<section class="slide" style="--acc:var(--good);--acc-l:var(--ship-l)">
+  <div class="kicker">Results</div>
+  <h2>Every agent beats its own baseline</h2>
+  <table class="res">
+    <tr><th>Game</th><th>Final method</th><th class="c">vs demo_a</th><th class="c">vs demo_b</th><th class="c">vs our v1</th></tr>
+    <tr style="--c:var(--road)"><td class="g">Road Trip</td><td class="m">A* + 2-opt with random restarts</td><td class="s">100%</td><td class="s">100%</td><td class="s" style="font-size:15px;color:var(--muted);line-height:1.25">tie<br>same method</td></tr>
+    <tr style="--c:var(--chess)"><td class="g">Chess</td><td class="m">Alpha-beta, iterative deepening, quiescence</td><td class="s">100%</td><td class="s">100%</td><td class="s">99.6%</td></tr>
+    <tr style="--c:var(--ship)"><td class="g">Battleship</td><td class="m">CSP + Bayes filter + sonar by VOI</td><td class="s">94%</td><td class="s">100%</td><td class="s">77%</td></tr>
+    <tr style="--c:var(--catan)"><td class="g">Catan</td><td class="m">Utilities + Q-learning</td><td class="s">74%</td><td class="s">99.6%</td><td class="s">60%</td></tr>
+  </table>
+  <div class="badges">
+    <div class="badge"><b>14 / 14</b><span>required algorithm checks pass</span></div>
+    <div class="badge"><b>0</b><span>crashes, illegal moves or timeouts in all stress tests</span></div>
+    <div class="badge"><b>4 – 0</b><span>full tournament match in Google Colab vs demo_a</span></div>
+  </div>
+  <p style="margin-top:10px;font-size:14px;color:var(--soft)">Win rates through the judge at tournament clocks (Catan: 2,000 fresh offline games). Confidence intervals and every run are in our README.</p>
+  <p class="closing">Four kinds of uncertainty, four tools from the course, every one measured.</p>
+  <aside class="notes"><b>~25 s.</b> Don't read the table. Say: we beat both example teams; the last column, against our own first version, is the harder test and the one that proves each improvement is real. Zero incidents, including at slower clocks, and a clean match on Colab. End on the closing line, then "Thank you, happy to take questions."</aside>
+</section>
+
+</div></div>
+<div id="notes"></div>
+<div id="hud"><span id="pos"></span><span id="dots"></span><span>→ next · N notes · F full screen</span></div>
+
+<script>
+(function(){
+  var slides=[].slice.call(document.querySelectorAll('.slide'));
+  var stage=document.getElementById('stage'),vp=document.getElementById('viewport'),notes=document.getElementById('notes');
+  var cur=0,step=0,notesOpen=false;
+  function maxStep(s){var m=0;s.querySelectorAll('[data-step]').forEach(function(e){m=Math.max(m,+e.dataset.step)});return m}
+  function fit(){var k=Math.min(vp.clientWidth/1280,vp.clientHeight/720);stage.style.transform='translate(-50%,-50%) scale('+k+')'}
+  function render(){
+    slides.forEach(function(s,i){s.classList.toggle('active',i===cur)});
+    var s=slides[cur],m=maxStep(s);
+    s.querySelectorAll('[data-step]').forEach(function(e){
+      var n=+e.dataset.step; e.classList.toggle('pending',n>step);
+      if(e.matches('.steps li'))e.classList.toggle('current',n===step);
+    });
+    document.getElementById('pos').textContent=(cur+1)+' / '+slides.length;
+    var d='';for(var i=1;i<=m;i++)d+='<i class="'+(i<=step?'on':'')+'"></i>';
+    document.getElementById('dots').innerHTML=d;
+    var a=s.querySelector('aside.notes');notes.innerHTML=a?a.innerHTML:'';
+    history.replaceState(null,'','#'+(cur+1)+(step?'.'+step:''));
+  }
+  function next(){var m=maxStep(slides[cur]);if(step<m)step++;else if(cur<slides.length-1){cur++;step=0}render()}
+  function prev(){if(step>0)step--;else if(cur>0){cur--;step=maxStep(slides[cur])}render()}
+  function go(i,st){cur=Math.max(0,Math.min(slides.length-1,i));step=st==null?0:Math.min(st,maxStep(slides[cur]));render()}
+  function setNotes(o){notesOpen=o;notes.classList.toggle('open',o);document.documentElement.style.setProperty('--nh',o?'160px':'0px');fit()}
+  document.addEventListener('keydown',function(e){
+    if(e.target&&e.target.isContentEditable)return;
+    var k=e.key;
+    if(k==='ArrowRight'||k==='PageDown'||k===' '||k==='Enter'){e.preventDefault();next()}
+    else if(k==='ArrowLeft'||k==='PageUp'||k==='Backspace'){e.preventDefault();prev()}
+    else if(k==='ArrowDown'){e.preventDefault();go(cur+1,0)}
+    else if(k==='ArrowUp'){e.preventDefault();go(cur-1,0)}
+    else if(k==='Home')go(0,0);
+    else if(k==='End')go(slides.length-1,99);
+    else if(k==='n'||k==='N')setNotes(!notesOpen);
+    else if(k==='a'||k==='A')go(cur,99);
+    else if(k==='f'||k==='F'){if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}
+  });
+  vp.addEventListener('click',function(e){
+    if(e.target.closest&&e.target.closest('[contenteditable]'))return;
+    (e.clientX<vp.clientWidth*0.25?prev:next)();
+  });
+  window.addEventListener('resize',fit);
+
+  /* Battleship belief grids (illustrative) */
+  var N=8,miss=[[2,2],[2,3],[3,5],[4,1],[5,4],[1,5],[5,2]];
+  var A=[];
+  for(var r=0;r<N;r++){A[r]=[];for(var c=0;c<N;c++){var d=Math.pow(r-3.3,2)/5+Math.pow(c-2.7,2)/3.2;A[r][c]=0.1+Math.exp(-d)*0.9}}
+  miss.forEach(function(m){A[m[0]][m[1]]=0});
+  function blur(M,q){var B=[];for(var r=0;r<N;r++){B[r]=[];for(var c=0;c<N;c++){var s=0,n=0;[[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){var rr=r+d[0],cc=c+d[1];if(rr>=0&&rr<N&&cc>=0&&cc<N){s+=M[rr][cc];n++}});B[r][c]=(1-q)*M[r][c]+q*s/n}}return B}
+  var B=blur(blur(A,.55),.55);
+  function draw(id,M,X){
+    var z=24,h='<div style="display:inline-grid;grid-template-columns:repeat('+N+','+z+'px);gap:2px;background:#cfdcd9;padding:2px;border-radius:6px">',mx=0;
+    for(var r=0;r<N;r++)for(var c=0;c<N;c++)mx=Math.max(mx,M[r][c]);
+    for(var r=0;r<N;r++)for(var c=0;c<N;c++){
+      var t=Math.pow(M[r][c]/mx,.9),R=Math.round(240-225*t),G=Math.round(247-129*t),Bc=Math.round(245-135*t);
+      var x=X&&miss.some(function(m){return m[0]===r&&m[1]===c});
+      h+='<div style="width:'+z+'px;height:'+z+'px;background:rgb('+R+','+G+','+Bc+');display:flex;align-items:center;justify-content:center;font-weight:800;color:#475569;font-size:13px">'+(x?'✕':'')+'</div>';
+    }
+    document.getElementById(id).innerHTML=h+'</div>';
+  }
+  draw('gA',A,true);draw('gB',B,false);
+
+  var hs=(location.hash||'').slice(1).split('.');
+  fit();go(isNaN(+hs[0])||!hs[0]?0:+hs[0]-1,hs[1]?+hs[1]:0);
+})();
+</script>
+</body>
+</html>
